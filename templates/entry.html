@@ -1,12 +1,21 @@
 <!-- Hatena Blog entry template (STEP 10/11).
-     The publish script (scripts/hatena_publish.py) fills this in when the
-     article is registered as a draft. Placeholders:
-       {{eyecatch}}  - the Fotolife image syntax, e.g. [f:id:arakisigeru:...:image]
-       {{content}}   - the article body converted from Markdown to HTML
-       {{title}}     - the article title (same as the entry <title>)
-     If this file is missing, the script falls back to "<p>{{eyecatch}}</p>"
-     followed by the article HTML. Edit this file to change the entry layout;
-     the script needs no code change.
+     Monochrome minimal style, after the Canva website template
+     "黒と白 洗練されたシンプル コピーライター／エディター フリーランス ウェブサイト"
+     (https://www.canva.com/ja_jp/templates/EAE_x9watWo/):
+     black/white contrast, big bold headings, generous spacing.
+     Placeholders (filled by scripts/hatena_publish.py). NOTE: write them
+     here only where they should be substituted, and exactly once each;
+     the script fails loudly if a placeholder is missing or repeated.
+     Required: eyecatch (Fotolife image syntax), content (article HTML).
+     Optional: category (top black label bar), title (entry title).
+     Headings inside the content are styled by the script (h2: black
+     background + white text; h3: bold with a black left border).
+     If this file is missing, the script falls back to eyecatch + body.
+     Hatena's blog theme still controls the page around the entry; inline
+     styles here only shape the entry body itself.
 -->
-<p>{{eyecatch}}</p>
+<div style="background:#000000;color:#ffffff;padding:12px 18px;margin:0 0 24px;font-size:14px;font-weight:700;letter-spacing:0.25em;">{{category}}</div>
+<p style="margin:0 0 24px;">{{eyecatch}}</p>
+<div style="color:#111111;line-height:1.9;font-size:16px;">
 {{content}}
+</div>
