@@ -1,0 +1,309 @@
+---
+title: 無料のAIだけでブログ記事を作る仕組みを作ってみた
+slug: 01-ai-blog-system
+category: AI
+tags: [AIブログ, OpenCode, DeepSeek, はてなブログ, GitHub Actions, ブログ運営]
+description: OpenCode、無料AIモデル、GitHub Actionsを組み合わせ、企画から記事の下書き登録までを行うブログ運用の仕組みを紹介します。
+---
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="OpenCode、無料AIモデル、GitHub Actionsを組み合わせ、企画から記事の下書き登録までを行うブログ運用の仕組みを紹介します。">
+  <title>無料のAIだけでブログ記事を作る仕組みを作ってみた</title>
+  <style>
+    :root {
+      --ink: #172536;
+      --muted: #5d6b7a;
+      --line: #dce4eb;
+      --paper: #ffffff;
+      --canvas: #f3f6f9;
+      --navy: #10263d;
+      --blue: #176b87;
+      --cyan: #dff3f5;
+      --orange: #f29a38;
+      --orange-pale: #fff1df;
+      --green: #e6f3ec;
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+      line-height: 1.85;
+      letter-spacing: .015em;
+    }
+    .page { width: min(900px, calc(100% - 32px)); margin: 42px auto 72px; }
+    article {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      overflow: hidden;
+      box-shadow: 0 14px 40px rgba(20, 42, 63, .06);
+    }
+    .hero {
+      padding: clamp(28px, 6vw, 58px);
+      color: #fff;
+      background:
+        radial-gradient(circle at 88% 25%, rgba(48, 185, 199, .28), transparent 27%),
+        radial-gradient(circle at 72% 100%, rgba(242, 154, 56, .18), transparent 28%),
+        linear-gradient(132deg, #0c1d30 0%, #123550 58%, #0d263d 100%);
+      position: relative;
+      isolation: isolate;
+    }
+    .hero::after {
+      content: "AI  ×  WORKFLOW";
+      position: absolute;
+      right: 4%; bottom: 8%;
+      color: rgba(255,255,255,.055);
+      font-size: clamp(28px, 7vw, 68px);
+      font-weight: 800;
+      letter-spacing: .08em;
+      z-index: -1;
+      white-space: nowrap;
+    }
+    .eyebrow { margin: 0 0 14px; color: #8ed7df; font-size: .78rem; font-weight: 700; letter-spacing: .16em; }
+    h1 { max-width: 700px; margin: 0; font-size: clamp(1.8rem, 5vw, 3rem); line-height: 1.35; letter-spacing: .015em; }
+    .dek { max-width: 670px; margin: 22px 0 0; color: #d6e4ed; font-size: 1.02rem; }
+    .meta { margin-top: 25px; color: #a9c0d0; font-size: .82rem; }
+    .quick-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 18px clamp(20px, 5vw, 48px); background: #f8fafc; border-bottom: 1px solid var(--line); }
+    .fact { padding: 12px 14px; border-left: 3px solid var(--orange); }
+    .fact strong { display: block; color: var(--navy); font-size: 1.15rem; line-height: 1.4; }
+    .fact span { color: var(--muted); font-size: .78rem; }
+    .content { padding: 12px clamp(22px, 6vw, 58px) 54px; }
+    section { padding-top: 34px; }
+    h2 { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; color: var(--navy); font-size: clamp(1.25rem, 3vw, 1.55rem); line-height: 1.45; }
+    h2 .num { display: inline-grid; place-items: center; width: 32px; height: 32px; flex: 0 0 32px; border-radius: 10px; background: var(--navy); color: white; font-size: .85rem; }
+    p { margin: 10px 0; }
+    .intro { font-size: 1.02rem; }
+    .muted { color: var(--muted); }
+    .note { margin: 18px 0; padding: 15px 18px; border-left: 4px solid var(--blue); background: #f0f7fa; border-radius: 0 12px 12px 0; color: #29465b; }
+
+    /* 12-step workflow */
+    .workflow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 22px 0 14px; }
+    .phase { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+    .phase-head { min-height: 72px; padding: 12px 13px; background: var(--navy); color: white; }
+    .phase-head small { display: block; color: #9fc6d5; font-size: .68rem; font-weight: 700; letter-spacing: .08em; }
+    .phase-head strong { display: block; margin-top: 3px; font-size: .93rem; }
+    .steps { list-style: none; padding: 9px; margin: 0; }
+    .steps li { display: flex; gap: 8px; align-items: flex-start; padding: 9px 4px; border-bottom: 1px solid #edf1f4; font-size: .79rem; line-height: 1.45; }
+    .steps li:last-child { border-bottom: 0; }
+    .step-no { display: inline-grid; place-items: center; width: 23px; height: 23px; flex: 0 0 23px; border-radius: 7px; background: #eaf0f5; color: var(--navy); font-size: .68rem; font-weight: 800; }
+    .step-label { display: block; font-weight: 700; }
+    .owner { display: block; margin-top: 2px; color: var(--muted); font-size: .68rem; }
+    .owner.human { color: #9b641c; }
+    .workflow-foot { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .82rem; }
+    .workflow-foot::before { content: "↳"; color: var(--orange); font-size: 1.2rem; font-weight: 800; }
+
+    /* Responsibility map */
+    .architecture { margin: 22px 0 12px; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius); background: #fbfdff; }
+    .role-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .role-card { padding: 16px; border-radius: 13px; border: 1px solid var(--line); background: #fff; }
+    .role-card.human-card { border-top: 4px solid var(--orange); }
+    .role-card.ai-card { border-top: 4px solid var(--blue); }
+    .role-title { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; font-weight: 800; }
+    .role-title small { color: var(--muted); font-size: .7rem; font-weight: 600; }
+    .role-card p { margin: 0; color: var(--muted); font-size: .84rem; line-height: 1.7; }
+    .engine { margin: 13px 0 0; padding: 13px 15px; border-radius: 12px; background: #eaf1f7; text-align: center; }
+    .engine strong { display: block; color: var(--navy); }
+    .engine span { color: var(--muted); font-size: .78rem; }
+    .down-arrow { text-align: center; color: var(--blue); font-size: 1.35rem; line-height: 1.4; }
+    .destination { padding: 13px 15px; border: 1px dashed #9fb4c4; border-radius: 12px; background: white; text-align: center; }
+    .destination strong { color: var(--navy); }
+    .destination span { display: block; color: var(--muted); font-size: .78rem; }
+
+    /* Free model decision */
+    .decision { margin: 22px 0 16px; padding: 20px; border-radius: var(--radius); background: #f7f9fb; border: 1px solid var(--line); }
+    .decision-start { width: min(260px, 100%); margin: 0 auto; padding: 12px 16px; border-radius: 999px; background: var(--navy); color: white; text-align: center; font-weight: 800; }
+    .branch { width: 1px; height: 22px; margin: auto; background: #9aaebe; }
+    .decision-question { width: min(340px, 100%); margin: auto; padding: 12px 15px; border: 1px solid #aac4d0; border-radius: 12px; background: white; text-align: center; font-weight: 700; }
+    .decision-paths { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 15px; }
+    .path { position: relative; padding: 14px; border-radius: 13px; text-align: center; }
+    .path.yes { background: var(--green); border: 1px solid #c8e4d3; }
+    .path.no { background: var(--orange-pale); border: 1px solid #f0d7b7; }
+    .path b { display: block; margin-bottom: 4px; }
+    .path span { display: block; color: #536271; font-size: .79rem; }
+    .path .tag { display: inline-block; margin-bottom: 6px; padding: 2px 8px; border-radius: 99px; background: rgba(255,255,255,.8); font-size: .68rem; font-weight: 800; }
+    .stop-rule { margin: 14px auto 0; padding: 10px 13px; max-width: 480px; border-radius: 10px; background: #fff; color: #7a4a13; text-align: center; font-size: .82rem; font-weight: 700; }
+
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 18px 0; }
+    .info-card { padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: white; }
+    .info-card h3 { margin: 0 0 6px; color: var(--navy); font-size: .98rem; }
+    .info-card p { margin: 0; color: var(--muted); font-size: .84rem; }
+    .callout { margin: 18px 0; padding: 17px 19px; border-radius: 14px; background: var(--orange-pale); color: #60441f; }
+    .callout strong { color: #854e12; }
+    .conclusion { padding: 21px; border-radius: 16px; background: var(--navy); color: white; }
+    .conclusion p { margin: 0; color: #e0eaf1; }
+    .conclusion strong { color: white; }
+    footer { padding: 20px; color: #7d8a96; text-align: center; font-size: .75rem; }
+
+    @media (max-width: 720px) {
+      .page { width: min(100% - 18px, 900px); margin: 10px auto 28px; }
+      article { border-radius: 17px; }
+      .quick-facts { gap: 6px; padding: 12px; }
+      .fact { padding: 8px 9px; }
+      .fact strong { font-size: .98rem; }
+      .fact span { font-size: .68rem; }
+      .workflow { grid-template-columns: repeat(2, 1fr); }
+      .role-grid, .two-col { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 390px) {
+      .workflow { gap: 8px; }
+      .phase-head { padding: 10px; }
+      .steps { padding: 7px; }
+      .steps li { font-size: .74rem; }
+      .decision { padding: 14px; }
+      .decision-paths { gap: 7px; }
+      .path { padding: 10px 7px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <article>
+      <header class="hero">
+        <p class="eyebrow">AI × BLOG AUTOMATION</p>
+        <h1>無料のAIだけでブログ記事を作る仕組みを作ってみた</h1>
+        <p class="dek">記事を一度書かせるだけでなく、企画から執筆・確認・下書き登録までを、無料の範囲で続けられる形にしてみた。</p>
+        <div class="meta">2026年12月2日</div>
+      </header>
+
+      <div class="quick-facts" aria-label="仕組みの要点">
+        <div class="fact"><strong>上限 0 円</strong><span>有料プランへ自動移行しない</span></div>
+        <div class="fact"><strong>全 12 工程</strong><span>工程ごとに成果物を保存</span></div>
+        <div class="fact"><strong>公開は人間</strong><span>自動化するのは下書きまで</span></div>
+      </div>
+
+      <div class="content">
+        <section>
+          <h2><span class="num">1</span>記事を書く前に、運用の仕組みを作る</h2>
+          <p class="intro">テーマを渡してAIに文章を書かせること自体は難しくない。難しいのは、それを継続して運用することだった。</p>
+          <p>使う道具、内容の確認方法、無料枠を超えたときの扱い、完成した記事の保存先。こうした判断を先に決めておかないと、毎回の作業が安定しない。</p>
+          <p>そこで、企画書をもとに記事を作り、確認を経て、はてなブログの下書きに登録するまでの流れを構築した。筆者はプログラミング初心者だが、AIの支援を使って形にできた。</p>
+        </section>
+
+        <section>
+          <h2><span class="num">2</span>全体像は12工程。失敗した場所からやり直せる</h2>
+          <p>工程を4つの段階に分け、それぞれの成果物を別ファイルとして残す。途中で失敗しても、最初からではなく該当工程から再実行できる。</p>
+
+          <div class="workflow" role="group" aria-label="12工程のワークフロー">
+            <div class="phase">
+              <div class="phase-head"><small>PHASE 01 / STEP 1–4</small><strong>企画</strong></div>
+              <ol class="steps">
+                <li><span class="step-no">01</span><span><span class="step-label">テーマ決定</span><span class="owner human">人間</span></span></li>
+                <li><span class="step-no">02</span><span><span class="step-label">リサーチ</span><span class="owner">muse</span></span></li>
+                <li><span class="step-no">03</span><span><span class="step-label">企画書作成</span><span class="owner">muse</span></span></li>
+                <li><span class="step-no">04</span><span><span class="step-label">企画承認</span><span class="owner human">人間</span></span></li>
+              </ol>
+            </div>
+            <div class="phase">
+              <div class="phase-head"><small>PHASE 02 / STEP 5–8</small><strong>執筆パイプライン</strong></div>
+              <ol class="steps">
+                <li><span class="step-no">05</span><span><span class="step-label">執筆</span><span class="owner">OpenCode</span></span></li>
+                <li><span class="step-no">06</span><span><span class="step-label">編集</span><span class="owner">OpenCode</span></span></li>
+                <li><span class="step-no">07</span><span><span class="step-label">ファクトチェック</span><span class="owner">OpenCode</span></span></li>
+                <li><span class="step-no">08</span><span><span class="step-label">SEO</span><span class="owner">OpenCode</span></span></li>
+              </ol>
+            </div>
+            <div class="phase">
+              <div class="phase-head"><small>PHASE 03 / STEP 9–10</small><strong>仕上げ・登録</strong></div>
+              <ol class="steps">
+                <li><span class="step-no">09</span><span><span class="step-label">アイキャッチ</span><span class="owner">muse（Canvaを使用）</span></span></li>
+                <li><span class="step-no">10</span><span><span class="step-label">下書き登録</span><span class="owner">muse</span></span></li>
+              </ol>
+            </div>
+            <div class="phase">
+              <div class="phase-head"><small>PHASE 04 / STEP 11–12</small><strong>公開判断</strong></div>
+              <ol class="steps">
+                <li><span class="step-no">11</span><span><span class="step-label">最終確認</span><span class="owner human">人間</span></span></li>
+                <li><span class="step-no">12</span><span><span class="step-label">公開</span><span class="owner human">人間</span></span></li>
+              </ol>
+            </div>
+          </div>
+          <div class="workflow-foot">工程ごとにファイルを残すため、問題の発生箇所を確認しやすい。</div>
+        </section>
+
+        <section>
+          <h2><span class="num">3</span>人間が決め、AIが作業する</h2>
+          <p>自動化しても、すべてをAI任せにはしない。テーマ、企画の承認、公開前の確認と公開操作は人間が担当する。</p>
+
+          <div class="architecture" role="group" aria-label="役割分担と実行基盤">
+            <div class="role-grid">
+              <div class="role-card human-card">
+                <div class="role-title">人間 <small>判断・承認</small></div>
+                <p>テーマを決める。企画内容と完成記事を確認し、公開するかどうかを判断する。</p>
+              </div>
+              <div class="role-card ai-card">
+                <div class="role-title">muse <small>企画・仕上げ</small></div>
+                <p>リサーチ、企画書作成、アイキャッチ作成の補助、はてなブログへの下書き登録を担当する。</p>
+              </div>
+              <div class="role-card ai-card" style="grid-column: 1 / -1;">
+                <div class="role-title">OpenCode <small>記事の制作</small></div>
+                <p>企画書を読み、執筆・編集・ファクトチェック・SEOの工程を実行する。執筆には無料で利用できるAIモデルを使う。</p>
+              </div>
+            </div>
+            <div class="down-arrow" aria-hidden="true">↓</div>
+            <div class="engine"><strong>GitHub Actions</strong><span>各処理を動かす実行基盤</span></div>
+            <div class="down-arrow" aria-hidden="true">↓</div>
+            <div class="destination"><strong>はてなブログ</strong><span>完成した記事とアイキャッチを「下書き」として登録</span></div>
+          </div>
+          <p class="muted">役割を先に分けておくことで、自動化する範囲と人間が責任を持つ範囲を明確にした。</p>
+        </section>
+
+        <section>
+          <h2><span class="num">4</span>無料枠を超えたら、課金せずに止める</h2>
+          <p>運用方針は「上限0円・無料モデルのみ」。無料モデルが使えなくなった場合も、有料モデルへ自動で切り替わらないようにしている。</p>
+
+          <div class="decision" role="img" aria-label="無料モデルが使えるか確認し、使えなければ別の無料モデルを試す。それもなければ処理を停止して報告する">
+            <div class="decision-start">無料AIモデルを利用</div>
+            <div class="branch"></div>
+            <div class="decision-question">現在のモデルが使えない場合は？</div>
+            <div class="decision-paths">
+              <div class="path yes"><span class="tag">別の無料モデルがある</span><b>切り替えて続行</b><span>無料で使える選択肢を探す</span></div>
+              <div class="path no"><span class="tag">無料モデルがない</span><b>処理を停止</b><span>状況を報告して、人間の判断を待つ</span></div>
+            </div>
+            <div class="stop-rule">有料モデルへの自動切り替えはしない</div>
+          </div>
+          <p>無料サービスの提供条件や利用上限は変わる可能性がある。だからこそ「使えなければ止まる」というルールを仕組みに組み込んだ。</p>
+        </section>
+
+        <section>
+          <h2><span class="num">5</span>自動化は下書き登録まで。公開は手動</h2>
+          <div class="two-col">
+            <div class="info-card">
+              <h3>自動で行うこと</h3>
+              <p>記事ファイルの作成、アイキャッチの準備、はてなブログへの下書き登録。</p>
+            </div>
+            <div class="info-card">
+              <h3>人間が行うこと</h3>
+              <p>内容の最終確認と公開判断。AIが作った記事を、そのまま自動公開することはない。</p>
+            </div>
+          </div>
+          <p>アイキャッチはCanvaで作成し、記事と一緒に下書きへ登録する。公開前に人間が確認する段階を残している。</p>
+        </section>
+
+        <section>
+          <h2><span class="num">6</span>試作でわかったこと</h2>
+          <div class="callout"><strong>実際につまずいたのは、同時保存による競合だった。</strong><br>2つの処理が同時に動き、片方の保存が拒否されて記事が消えたことがある。現在は保存順を決め、処理がぶつからないようにしている。</div>
+          <p>最初の記事のテーマには、この仕組み自体を選んだ。必要な事実が手元にあり、外部調査をほとんど必要としないためだ。</p>
+          <p>作ってみて感じたのは、文章を書くことよりも、使う道具や停止条件、AIと人間の分担を決めることに時間がかかるという点だった。</p>
+          <p>次のテーマや投稿頻度はまだ決めていない。無料枠と確認にかかる手間を見ながら、実際に運用して調整するつもりだ。</p>
+        </section>
+
+        <section>
+          <h2><span class="num">7</span>まとめ：続けられることを優先する</h2>
+          <div class="conclusion">
+            <p>この仕組みの目的は、記事を大量に自動生成することではない。<strong>無料の範囲で、内容を確認しながら無理なく続けること</strong>だ。</p>
+            <p style="margin-top:10px;">12工程を分けて失敗した箇所からやり直せるようにし、無料枠を超えたら停止する。そして、公開するかどうかは人間が決める。</p>
+          </div>
+        </section>
+      </div>
+      <footer>荒木茂今日のニュース ｜ 2026年12月2日</footer>
+    </article>
+  </main>
+</body>
+</html>
