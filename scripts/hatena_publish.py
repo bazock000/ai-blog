@@ -4,8 +4,12 @@
 STEP 10 of the AI blog system:
   1. Upload the eyecatch image to Hatena Fotolife via AtomPub (WSSE auth),
      get the [f:id:...:image] syntax back.
-  2. Convert the article Markdown to HTML, prepend the Fotolife image syntax.
-  3. POST the entry to the blog AtomPub endpoint with <app:draft>yes</app:draft>.
+  2. Inline images referenced in the article as ![alt](local/path.png)
+     are uploaded to Fotolife the same way and replaced with their
+     [f:id:...:image] syntax, so figures can be placed inside the article.
+     Remote URLs are left untouched.
+  3. Convert the article Markdown to HTML, prepend the Fotolife image syntax.
+  4. POST the entry to the blog AtomPub endpoint with <app:draft>yes</app:draft>.
 
 Env (from GitHub Secrets in Actions, never printed):
   HATENA_ID, HATENA_API_KEY, HATENA_BLOG_DOMAIN
@@ -150,6 +154,61 @@ def render_entry_html(title: str, eyecatch_syntax: str, html_body: str,
     return f"<p>{eyecatch_syntax}</p>\n" + html_body
 
 
+IMAGE_CONTENT_TYPES = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".gif": "image/gif",
+}
+
+
+def upload_to_fotolife(image_path: str, hatena_id: str, api_key: str) -> str:
+    """Upload one local image to Hatena Fotolife, return its [f:id:...] syntax."""
+    ext = os.path.splitext(image_path)[1].lower()
+    content_type = IMAGE_CONTENT_TYPES.get(ext)
+    if content_type is None:
+        raise SystemExit(f"FAILED: unsupported image type: {image_path}")
+    with open(image_path, "rb") as f:
+        img_b64 = base64.b64encode(f.read()).decode()
+    entry = (
+        '<entry xmlns="http://purl.org/atom/ns#">'
+        f"<title>{os.path.basename(image_path)}</title>"
+        f'<content mode="base64" type="{content_type}">' + img_b64 + "</content>"
+        "</entry>"
+    )
+    status, resp = post_xml("https://f.hatena.ne.jp/atom/post/",
+                            entry.encode(), hatena_id, api_key)
+    print(f"fotolife upload {image_path}: HTTP {status}")
+    root = ET.fromstring(resp)
+    syntax_el = root.find(f"{{{HATENA_NS}}}syntax")
+    if syntax_el is None or not syntax_el.text:
+        raise SystemExit("FAILED: Fotolife response has no hatena:syntax")
+    return syntax_el.text.strip()
+
+
+def replace_local_images(body_md: str, hatena_id: str, api_key: str) -> str:
+    """Replace ![alt](local/path) with the uploaded Fotolife syntax.
+
+    Each unique local path is uploaded once. Remote URLs and already
+    Fotolife syntax are left alone. A missing local file fails the run
+    instead of silently dropping a figure.
+    """
+    uploaded = {}
+
+    def _replace(match):
+        path = match.group(2).strip()
+        if path.startswith(("http://", "https://", "f:")):
+            return match.group(0)
+        if path not in uploaded:
+            if not os.path.exists(path):
+                raise SystemExit(f"FAILED: inline image not found: {path}")
+            uploaded[path] = upload_to_fotolife(path, hatena_id, api_key)
+            print(f"inline image {path} -> {uploaded[path]}")
+        return uploaded[path]
+
+    return re.sub(r"!\[([^\]]*)\]\(([^)]+)\)", _replace, body_md)
+
+
 def main():
     hatena_id = os.environ.get("HATENA_ID", "").strip()
     api_key = os.environ.get("HATENA_API_KEY", "").strip()
@@ -185,23 +244,11 @@ def main():
     print(f"category: {category} / tags: {tags}")
 
     # 1. Upload eyecatch to Fotolife.
-    with open(image_path, "rb") as f:
-        img_b64 = base64.b64encode(f.read()).decode()
-    entry = (
-        '<entry xmlns="http://purl.org/atom/ns#">'
-        "<title>eyecatch.png</title>"
-        '<content mode="base64" type="image/png">' + img_b64 + "</content>"
-        "</entry>"
-    )
-    status, resp = post_xml("https://f.hatena.ne.jp/atom/post/",
-                            entry.encode(), hatena_id, api_key)
-    print(f"fotolife upload: HTTP {status}")
-    root = ET.fromstring(resp)
-    syntax_el = root.find(f"{{{HATENA_NS}}}syntax")
-    if syntax_el is None or not syntax_el.text:
-        raise SystemExit("FAILED: Fotolife response has no hatena:syntax")
-    syntax = syntax_el.text.strip()
+    syntax = upload_to_fotolife(image_path, hatena_id, api_key)
     print(f"fotolife syntax: {syntax}")
+
+    # 1b. Upload inline images referenced in the article body.
+    body_md = replace_local_images(body_md, hatena_id, api_key)
 
     # 2. Markdown -> HTML, style the headings, apply the entry template.
     html_body = markdown.markdown(body_md, extensions=["extra", "sane_lists"])
