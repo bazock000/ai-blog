@@ -1,0 +1,17 @@
+name: Phase 1 OpenCode test
+on:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OpenCode
+        run: curl -fsSL https://opencode.ai/install | bash
+      - name: Test OpenCode run
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          opencode --version
+          opencode run -m opencode/deepseek-v4.1-flash-free "Read plans/01-ai-blog-system.md and reply with only its title, in Japanese."
