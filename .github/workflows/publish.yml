@@ -1,6 +1,15 @@
 name: Publish draft to Hatena (STEP 10)
 on:
   workflow_dispatch:
+    inputs:
+      article:
+        description: "Article path in repo"
+        required: false
+        default: "articles/01-ai-blog-system.md"
+      image:
+        description: "Eyecatch image path in repo"
+        required: false
+        default: "assets/01-ai-blog-system/eyecatch.png"
 permissions:
   contents: read
 jobs:
@@ -19,3 +28,5 @@ jobs:
           HATENA_ID: ${{ secrets.HATENA_ID }}
           HATENA_API_KEY: ${{ secrets.HATENA_API_KEY }}
           HATENA_BLOG_DOMAIN: ${{ secrets.HATENA_BLOG_DOMAIN }}
+          ARTICLE: ${{ inputs.article }}
+          IMAGE: ${{ inputs.image }}
