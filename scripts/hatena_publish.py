@@ -11,6 +11,8 @@ Env (from GitHub Secrets in Actions, never printed):
   HATENA_ID, HATENA_API_KEY, HATENA_BLOG_DOMAIN
   ARTICLE (default articles/01-ai-blog-system.md)
   IMAGE   (default assets/01-ai-blog-system/eyecatch.png)
+  TEMPLATE (default templates/entry.html; placeholders {{eyecatch}},
+  {{content}}, {{title}}; falls back to eyecatch + body when missing)
 
 Stdlib only, except `markdown` (pip install markdown) for Markdown -> HTML.
 Prints the draft entry URL on success. Exits non-zero on any failure.
@@ -84,6 +86,28 @@ def parse_frontmatter(text: str):
     return meta, m.group(2)
 
 
+def render_entry_html(title: str, eyecatch_syntax: str, html_body: str) -> str:
+    """Apply templates/entry.html to the article HTML.
+
+    Placeholders: {{eyecatch}}, {{content}}, {{title}}. When the template
+    file is missing, fall back to the previous layout (eyecatch paragraph
+    followed by the article body) so old runs keep working.
+    """
+    template_path = os.environ.get("TEMPLATE", "templates/entry.html")
+    if os.path.exists(template_path):
+        with open(template_path, encoding="utf-8") as f:
+            template = f.read()
+        if "{{content}}" not in template:
+            raise SystemExit(
+                "FAILED: template has no {{content}} placeholder: "
+                + template_path)
+        return (template.replace("{{eyecatch}}", eyecatch_syntax)
+                        .replace("{{content}}", html_body)
+                        .replace("{{title}}", title))
+    print(f"no template at {template_path}; using default layout")
+    return f"<p>{eyecatch_syntax}</p>\n" + html_body
+
+
 def main():
     hatena_id = os.environ.get("HATENA_ID", "").strip()
     api_key = os.environ.get("HATENA_API_KEY", "").strip()
@@ -137,9 +161,9 @@ def main():
     syntax = syntax_el.text.strip()
     print(f"fotolife syntax: {syntax}")
 
-    # 2. Markdown -> HTML, image first.
+    # 2. Markdown -> HTML, then apply the entry template.
     html_body = markdown.markdown(body_md, extensions=["extra", "sane_lists"])
-    content_html = f"<p>{syntax}</p>\n" + html_body
+    content_html = render_entry_html(title, syntax, html_body)
 
     # 3. POST entry as draft.
     ET.register_namespace("", ATOM_NS)
