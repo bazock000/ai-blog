@@ -4,7 +4,7 @@
 
 - ブログ: [arakisigerunews.hateblo.jp](https://arakisigerunews.hateblo.jp/)（はてなID: arakisigeru、ブログ名「荒木茂今日のニュース」）
 - 設計図: 「AIブログ制作システム 全体設計図 Ver.1.2」（2026-12-02）
-- 状態（2026-12-02）: 試作記事1本目が STEP 11（最終確認）待ち。下書きは[こちら](https://arakisigerunews.hateblo.jp/entry/2026/12/02/181210)。ブログの立ち上げ自体はまだ未決定。
+- 状態（2026-12-02）: 試作記事1本目が完成（STEP 11 終了）。決定稿の下書きは[こちら](https://arakisigerunews.hateblo.jp/entry/2026/12/02/204243)。あとは STEP 12（公開）のみで、みつさんが行う。ブログの立ち上げ自体はまだ未決定。
 
 ## 12工程のワークフロー
 
@@ -66,6 +66,7 @@ templates/entry.html   # はてなブログ用HTMLテンプレート
 ### 文章のルール
 
 - 文体は「だ・である」調で統一する。「です・ます」調は使わない。次回以降の記事も同じ。
+- 全体で2000〜2500字程度を目安にする。
 - 読者にはプログラミング・コーディング初心者も含む。記事の要点は「勉強しなくてもAIを使えば作れた」という話。アーキテクチャ中身の解説を詳しくしすぎない。
 - 実際に使ったコマンドやURLは記事に書かない。
 - 図やイラストは記事中の画像参照（`![説明](assets/<slug>/<ファイル名>.png)`）で入れられる。公開スクリプトがフォトライフへ上げて差し替える。
@@ -87,8 +88,9 @@ templates/entry.html   # はてなブログ用HTMLテンプレート
 
 ### 下書き登録（STEP 10）
 
-- `scripts/hatena_publish.py`（stdlib + `markdown`）。フォトライフにアイキャッチを上げて記法を取得 → 記事MarkdownをHTMLに変換してテンプレートにはめ込む → ブログAtomPubへ `<app:draft>yes</app:draft>` でPOST。下書きのみ。公開はしない。
+- `scripts/hatena_publish.py`（stdlib + `markdown`）。フォトライフにアイキャッチを上げて記法を取得 → 記事MarkdownをHTMLに変換してテンプレートにはめ込む → ブログAtomPubへ `<app:draft>yes</app:draft>` でPOST。下書きのみ。公開はしない。記事中の `![説明](assets/...)` はフォトライフへ上げて記法に差し替える。記事が `.html` の場合は完成済みの本文としてそのまま登録する（Markdown変換・テンプレート・アイキャッチなし）。
 - `.github/workflows/publish.yml`。入力 `article` / `image`（既定値は1本目の記事とアイキャッチ）で、どの記事・画像を出すか指定できる。
+- 注意: 画像などのバイナリファイルは GitHub API から push できない。API のファイル更新は `content` を base64 エンコードするため、あらかじめ base64 化した内容を渡すと二重エンコードされて文字化けする（2026-12-02 の失敗例）。バイナリはブラウザの Web UI からアップロードすること。
 - Secrets: `HATENA_ID`、`HATENA_API_KEY`、`HATENA_BLOG_DOMAIN`。
 - AtomPub について: 現在のはてなブログ詳細設定ページに AtomPub のオン／オフ切替は**ない**。AtomPub は常に利用可能。APIキーはアカウント設定にある（設計図の「AtomPubを『使用する』にする」は古い記述）。
 - 過去のつまずき: Secrets の `HATENA_BLOG_DOMAIN` に余分な1文字が入っていて、ブログAtomPubへのPOSTが 404 になっていた（フォトライフは 201 で成功していた）。スクリプトはドメインを正規化するようにしてある。
@@ -108,7 +110,9 @@ templates/entry.html   # はてなブログ用HTMLテンプレート
 - Phase 1: OpenCodeのインストール＋無料DeepSeekモデル呼び出しが GitHub Actions で動く（実行 #4、ID 46805127911、12:47 JST、19秒）。
 - Phase 2: 執筆〜SEOが一気通貫で動く（実行 #3、ID 46810383674、13:38 JST、7分50秒）。コミット 6c61b4b で記事（4451文字）・下書き×2・ファクトチェック・SEO JSONを push。
 - 1本目の記事: 「無料のAIだけでブログ記事を作る仕組みを作ってみた」（`articles/01-ai-blog-system.md`、9節＋出典）。企画書は `plans/01-ai-blog-system.md`、承認済み。
-- 下書き登録: 実行 #5（ID 46818449110、14:38 JST）で旧ブログに下書き作成。実行 #6（ID 46845967849、17:56 JST）で白黒テンプレート版の下書き作成。実行 #7（ID 46848568328、18:11 JST）で新ブログ（arakisigerunews.hateblo.jp）に下書き作成。現在の下書き: https://arakisigerunews.hateblo.jp/entry/2026/12/02/181210
+- 下書き登録: 実行 #5（ID 46818449110、14:38 JST）で旧ブログに下書き作成。実行 #6（ID 46845967849、17:56 JST）で白黒テンプレート版の下書き作成。実行 #7（ID 46848568328、18:11 JST）で新ブログ（arakisigerunews.hateblo.jp）に下書き作成。
+- 修正版: 実行 #8（ID 46868013190、20:07 JST）は失敗（図ファイルが base64 文字列化していたためフォトライフが 500）。実行 #9（ID 46869391162、20:16 JST）で成功（アイキャッチ＋図の両方 201）。下書き: https://arakisigerunews.hateblo.jp/entry/2026/12/02/201602
+- 決定稿: 1本目はみつさん作の HTML 版（7節、2,242字、CSS の図入り）が最終版。`articles/01-ai-blog-system.html`。実行 #10（ID 46873865192、20:42 JST）で成功。決定稿の下書き: https://arakisigerunews.hateblo.jp/entry/2026/12/02/204243
 - ブログ移行: 2026-12-02 18:11 JST、対象ブログを arakisigeru.hatenablog.com（「荒木茂 KICK NEWS」）から arakisigerunews.hateblo.jp（「荒木茂今日のニュース」）に変更。Secrets を入れ替えて実行 #7 で確認済み。旧ブログの下書きも残っている。
 
 ## まだ決まっていないこと
