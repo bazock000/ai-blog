@@ -88,6 +88,14 @@ def main():
     hatena_id = os.environ.get("HATENA_ID", "").strip()
     api_key = os.environ.get("HATENA_API_KEY", "").strip()
     blog_domain = os.environ.get("HATENA_BLOG_DOMAIN", "").strip()
+    # Normalize: tolerate "https://domain/", "domain/" or stray whitespace.
+    for prefix in ("https://", "http://"):
+        if blog_domain.startswith(prefix):
+            blog_domain = blog_domain[len(prefix):]
+    blog_domain = blog_domain.rstrip("/").strip()
+    # Diagnostics only (lengths, never values — GitHub masks secrets anyway).
+    print(f"hatena_id len={len(hatena_id)} "
+          f"api_key len={len(api_key)} blog_domain len={len(blog_domain)}")
     if not hatena_id or not api_key or not blog_domain:
         missing = [n for n, v in
                    (("HATENA_ID", hatena_id), ("HATENA_API_KEY", api_key),
