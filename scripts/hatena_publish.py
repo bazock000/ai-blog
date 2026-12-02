@@ -303,6 +303,15 @@ def main():
     status, resp = post_xml(entry_url, xml_body, hatena_id, api_key)
     print(f"blog entry post: HTTP {status}")
     root = ET.fromstring(resp)
+    # Verify the server really created a DRAFT. Never trust the request alone:
+    # on 2026-12-02 three entries were found public although <app:draft>yes</app:draft>
+    # had been sent, and the script had printed "DRAFT CREATED" without checking.
+    draft_el = root.find(f"{{{APP_NS}}}draft")
+    draft_state = draft_el.text.strip() if draft_el is not None and draft_el.text else None
+    if draft_state != "yes":
+        print(f"ERROR: entry was NOT created as a draft (app:draft={draft_state!r}). "
+              "Aborting instead of leaving a published entry.", file=sys.stderr)
+        sys.exit(1)
     alt = None
     for link in root.findall(f"{{{ATOM_NS}}}link"):
         if link.get("rel") == "alternate":
