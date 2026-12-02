@@ -1,0 +1,42 @@
+name: Build article (Phase 2)
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OpenCode
+        run: curl -fsSL https://opencode.ai/install | bash
+      - name: Step 5 Write
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          opencode run --auto -m opencode/deepseek-v4.1-flash-free "$(cat prompts/step5-write.md)"
+      - name: Step 6 Edit
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          opencode run --auto -m opencode/deepseek-v4.1-flash-free "$(cat prompts/step6-edit.md)"
+      - name: Step 7 Fact-check
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          opencode run --auto -m opencode/deepseek-v4.1-flash-free "$(cat prompts/step7-factcheck.md)"
+      - name: Step 8 SEO
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          opencode run --auto -m opencode/deepseek-v4.1-flash-free "$(cat prompts/step8-seo.md)"
+      - name: Commit results
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add drafts/ articles/ seo/ factcheck/ || true
+          git diff --cached --quiet && echo "nothing to commit" || (git pull --rebase origin main && git push)
