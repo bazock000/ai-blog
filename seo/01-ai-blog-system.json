@@ -1,0 +1,26 @@
+{
+  "title": "無料のAIだけでブログ記事を作る仕組みを作ってみた",
+  "description": "無料のAIだけでブログ記事を作る仕組みを作りました。OpenCodeと無料LLM、GitHub Actions、はてなブログを組み合わせた12工程のワークフロー、無料枠が切れたときのfallback、下書き登録までの手順を紹介します。",
+  "keywords": [
+    "AIブログ",
+    "OpenCode",
+    "DeepSeek",
+    "無料LLM",
+    "はてなブログ",
+    "GitHub Actions",
+    "AI記事作成",
+    "ブログ自動化",
+    "ブログ運営",
+    "無料AI",
+    "下書き自動投稿"
+  ],
+  "category": "AI",
+  "tags": [
+    "AIブログ",
+    "OpenCode",
+    "DeepSeek",
+    "はてなブログ",
+    "GitHub Actions",
+    "ブログ運営"
+  ]
+}
