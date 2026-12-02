@@ -12,7 +12,12 @@ Env (from GitHub Secrets in Actions, never printed):
   ARTICLE (default articles/01-ai-blog-system.md)
   IMAGE   (default assets/01-ai-blog-system/eyecatch.png)
   TEMPLATE (default templates/entry.html; placeholders {{eyecatch}},
-  {{content}}, {{title}}; falls back to eyecatch + body when missing)
+  {{content}}, {{title}}, {{category}}; falls back to eyecatch + body
+  when missing). Each placeholder must appear exactly once in the
+  template (category/title may be absent); otherwise the run fails
+  instead of silently duplicating content. Headings get the monochrome
+  style (h2 black background + white text; h3 bold with black left
+  border).
 
 Stdlib only, except `markdown` (pip install markdown) for Markdown -> HTML.
 Prints the draft entry URL on success. Exits non-zero on any failure.
@@ -86,7 +91,30 @@ def parse_frontmatter(text: str):
     return meta, m.group(2)
 
 
-def render_entry_html(title: str, eyecatch_syntax: str, html_body: str) -> str:
+def apply_heading_styles(html_body: str) -> str:
+    """Monochrome minimal heading styles, after the Canva website template.
+
+    h2: black background + white bold text. h3: bold with a thick black
+    left border. markdown's "extra" extension emits plain <h2>/<h3> tags,
+    so a plain-tag replace is enough.
+    """
+    html_body = re.sub(
+        r"<h2>",
+        '<h2 style="background:#000000;color:#ffffff;font-weight:900;'
+        'padding:12px 16px;margin:32px 0 16px;font-size:22px;'
+        'line-height:1.5;">',
+        html_body)
+    html_body = re.sub(
+        r"<h3>",
+        '<h3 style="font-weight:900;border-left:6px solid #000000;'
+        'padding-left:12px;margin:28px 0 12px;font-size:18px;'
+        'line-height:1.5;">',
+        html_body)
+    return html_body
+
+
+def render_entry_html(title: str, eyecatch_syntax: str, html_body: str,
+                      category: str = "") -> str:
     """Apply templates/entry.html to the article HTML.
 
     Placeholders: {{eyecatch}}, {{content}}, {{title}}. When the template
@@ -97,10 +125,24 @@ def render_entry_html(title: str, eyecatch_syntax: str, html_body: str) -> str:
     if os.path.exists(template_path):
         with open(template_path, encoding="utf-8") as f:
             template = f.read()
-        if "{{content}}" not in template:
-            raise SystemExit(
-                "FAILED: template has no {{content}} placeholder: "
-                + template_path)
+        for name in ("{{eyecatch}}", "{{content}}"):
+            if template.count(name) != 1:
+                raise SystemExit(
+                    "FAILED: template must contain exactly one "
+                    + name + " placeholder: " + template_path)
+        for name in ("{{title}}", "{{category}}"):
+            if template.count(name) > 1:
+                raise SystemExit(
+                    "FAILED: template must contain at most one "
+                    + name + " placeholder: " + template_path)
+        if category:
+            template = template.replace("{{category}}", category)
+        else:
+            # Drop the top black label bar when there is no category.
+            template = re.sub(
+                r'<div style="background:#000000[^>]*>\{\{category\}\}</div>\n?',
+                "", template)
+            template = template.replace("{{category}}", "")
         return (template.replace("{{eyecatch}}", eyecatch_syntax)
                         .replace("{{content}}", html_body)
                         .replace("{{title}}", title))
@@ -161,9 +203,11 @@ def main():
     syntax = syntax_el.text.strip()
     print(f"fotolife syntax: {syntax}")
 
-    # 2. Markdown -> HTML, then apply the entry template.
+    # 2. Markdown -> HTML, style the headings, apply the entry template.
     html_body = markdown.markdown(body_md, extensions=["extra", "sane_lists"])
-    content_html = render_entry_html(title, syntax, html_body)
+    html_body = apply_heading_styles(html_body)
+    content_html = render_entry_html(
+        title, syntax, html_body, category=meta.get("category", ""))
 
     # 3. POST entry as draft.
     ET.register_namespace("", ATOM_NS)
