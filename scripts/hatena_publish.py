@@ -186,6 +186,22 @@ def upload_to_fotolife(image_path: str, hatena_id: str, api_key: str) -> str:
     return syntax_el.text.strip()
 
 
+def extract_entry_html(html_text: str) -> str:
+    """Take a full standalone HTML document and return the entry body.
+
+    Keeps <style> blocks (from anywhere) and the inner HTML of <body>.
+    A fragment without <body> is used as-is. The <html>/<head>/<body>
+    wrapper itself must not go into the entry.
+    """
+    styles = "".join(re.findall(r"<style.*?</style>", html_text,
+                                flags=re.S | re.I))
+    body = re.search(r"<body[^>]*>(.*)</body>", html_text, flags=re.S | re.I)
+    inner = body.group(1) if body else html_text
+    # Drop a stray <style> left inside the body (already collected above).
+    inner = re.sub(r"<style.*?</style>", "", inner, flags=re.S | re.I)
+    return (styles + "\n" + inner).strip()
+
+
 def replace_local_images(body_md: str, hatena_id: str, api_key: str) -> str:
     """Replace ![alt](local/path) with the uploaded Fotolife syntax.
 
@@ -243,18 +259,25 @@ def main():
     print(f"title: {title}")
     print(f"category: {category} / tags: {tags}")
 
-    # 1. Upload eyecatch to Fotolife.
-    syntax = upload_to_fotolife(image_path, hatena_id, api_key)
-    print(f"fotolife syntax: {syntax}")
+    is_html = article_path.lower().endswith(".html")
+    if is_html:
+        # HTML article: the file is the finished entry body (style + article).
+        # No Markdown conversion, no template, no eyecatch — the design
+        # is the author's own and is registered exactly as given.
+        content_html = extract_entry_html(body_md)
+    else:
+        # 1. Upload eyecatch to Fotolife.
+        syntax = upload_to_fotolife(image_path, hatena_id, api_key)
+        print(f"fotolife syntax: {syntax}")
 
-    # 1b. Upload inline images referenced in the article body.
-    body_md = replace_local_images(body_md, hatena_id, api_key)
+        # 1b. Upload inline images referenced in the article body.
+        body_md = replace_local_images(body_md, hatena_id, api_key)
 
-    # 2. Markdown -> HTML, style the headings, apply the entry template.
-    html_body = markdown.markdown(body_md, extensions=["extra", "sane_lists"])
-    html_body = apply_heading_styles(html_body)
-    content_html = render_entry_html(
-        title, syntax, html_body, category=meta.get("category", ""))
+        # 2. Markdown -> HTML, style the headings, apply the entry template.
+        html_body = markdown.markdown(body_md, extensions=["extra", "sane_lists"])
+        html_body = apply_heading_styles(html_body)
+        content_html = render_entry_html(
+            title, syntax, html_body, category=meta.get("category", ""))
 
     # 3. POST entry as draft.
     ET.register_namespace("", ATOM_NS)
