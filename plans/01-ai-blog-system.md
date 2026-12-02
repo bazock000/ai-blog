@@ -1,6 +1,6 @@
 # 企画書：無料のAIだけでブログ記事を作る仕組みを作ってみた
 
-- slug: ai-blog-system
+- slug: 01-ai-blog-system
 - status: approved（2026-12-02、みつさん承認）
 - 作成日：2026-12-02
 - 想定読者：AIでブログを効率化したい人、無料枠で回したい人、はてなブログを使っている人
@@ -50,7 +50,7 @@ fallbackの決め方、はてなブログの下書き登録までの具体的な
 
 - キーワード：AIブログ、OpenCode、DeepSeek、無料LLM、はてなブログ、GitHub Actions
 - メタディスクリプション案：無料のAIだけでブログ記事を作る仕組みを作りました。OpenCodeと無料LLM、GitHub Actions、はてなブログを組み合わせた12工程のワークフローと、無料枠で回すための決め方を紹介します。
-- カテゴリー案：AI、ブログ運営
+- カテゴリー案：AI（タグ：ブログ運営）
 - タグ案：AIブログ、OpenCode、DeepSeek、はてなブログ、GitHub Actions
 
 ## 承認ポイント
